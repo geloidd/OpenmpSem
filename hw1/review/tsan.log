@@ -1,0 +1,5 @@
+TSan: OMP_NUM_THREADS=2 ./build/external 4 check-full 7
+TSan: OMP_NUM_THREADS=4 ./build/external 4 check-full 7
+TSan: OMP_NUM_THREADS=2 ./build/external 4 check-tri 7
+TSan: OMP_NUM_THREADS=4 ./build/external 4 check-tri 7
+(нет ошибок)

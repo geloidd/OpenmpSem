@@ -9,14 +9,14 @@ V      ?= 4
 # Сетка newton для замеров:
 NX     ?= 2000
 # Лучшее расписание по итогам эксперимента 1 (впишите своё):
-BEST   ?= dynamic,16
+BEST   ?= guided
 SCHEDS ?= static;static,1;static,16;dynamic,1;dynamic,16;dynamic,256;guided
 # THREADS (список потоков для замеров) и REPEAT задаются в common.mk; переопределите:
 #   make bench THREADS=1,2,4,6,8,12,16
 MAXT    = $(lastword $(subst $(comma), ,$(THREADS)))
 comma  := ,
 
-PROGS := newton_2 particles
+PROGS := newton_2 particles external
 
 all: $(foreach p,$(PROGS),build/$(p)$(EXE))
 
@@ -29,13 +29,17 @@ test: all
 	  $(call check_result,./build/newton$(EXE) $(V) 300 300 check,0,0); \
 	  $(call check_result,./build/particles$(EXE) $(V) check-full 12,0,1e-10); \
 	  $(call check_result,./build/particles$(EXE) $(V) check-tri 12,0,1e-10); \
+	  $(call check_result,./build/external$(EXE) $(V) check-full 12,0,1e-10); \
+	  $(call check_result,./build/external$(EXE) $(V) check-tri 12,0,1e-10); \
 	done
 
 # Гонки: clang + ThreadSanitizer + Archer, уменьшенные размеры
-tsan: build/newton_tsan$(EXE) build/particles_tsan$(EXE)
+tsan: build/newton_tsan$(EXE) build/particles_tsan$(EXE) build/external_tsan
 	@$(call run_tsan,./build/newton_tsan$(EXE) $(V) 120 120 check)
 	@$(call run_tsan,./build/particles_tsan$(EXE) $(V) check-full 7)
 	@$(call run_tsan,./build/particles_tsan$(EXE) $(V) check-tri 7)
+	@$(call run_tsan,./build/external$(EXE) $(V) check-full 7)
+	@$(call run_tsan,./build/external$(EXE) $(V) check-tri 7)
 
 bench: all
 	@mkdir -p results
@@ -52,7 +56,10 @@ bench: all
 	# Эксперимент 4: частицы, full против tri
 	$(PYTHON) ../tools/bench.py --cmd "./build/particles$(EXE) $(V) {mode}" --threads $(THREADS) \
 	    --set mode=full,tri --env OMP_SCHEDULE="static;dynamic,16;guided" --repeat $(REPEAT) --out results/particles.csv
+	# Эксперимент 4: частицы, full против tri external
 
+	$(PYTHON) ../tools/bench.py --cmd "./build/external$(EXE) $(V) {mode}" --threads $(THREADS) \
+		--set mode=full,tri --env OMP_SCHEDULE="static;dynamic,16;guided" --repeat $(REPEAT) --out results/external.csv
 plots:
 	@mkdir -p plots
 	$(PYTHON) ../tools/plot.py results/newton_sched.csv --kind time --x OMP_SCHEDULE -o plots/newton_sched.png

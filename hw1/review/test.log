@@ -1,0 +1,10 @@
+OK   ./build/external 4 check-full 12, потоков 1: RESULT=1.552e-14
+OK   ./build/external 4 check-full 12, потоков 2: RESULT=1.429e-14
+OK   ./build/external 4 check-full 12, потоков 4: RESULT=7.375e-15
+OK   ./build/external 4 check-full 12, потоков 8: RESULT=1.029e-14
+OK   ./build/external 4 check-full 12, потоков 16: RESULT=9.834e-15
+OK   ./build/external 4 check-tri 12, потоков 1: RESULT=0.000e+00
+OK   ./build/external 4 check-tri 12, потоков 2: RESULT=2.443e-14
+OK   ./build/external 4 check-tri 12, потоков 4: RESULT=4.289e-15
+OK   ./build/external 4 check-tri 12, потоков 8: RESULT=5.103e-15
+OK   ./build/external 4 check-tri 12, потоков 16: RESULT=7.523e-15
