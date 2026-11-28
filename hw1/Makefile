@@ -26,7 +26,7 @@ all: $(foreach p,$(PROGS),build/$(p)$(EXE))
 test: all
 	@for s in static static,3 dynamic,1 dynamic,7 guided; do \
 	  echo "== OMP_SCHEDULE=$$s"; export OMP_SCHEDULE=$$s; \
-	  $(call check_result,./build/newton$(EXE) $(V) 300 300 check,0,0); \
+	  $(call check_result,./build/newton_2$(EXE) $(V) 300 300 check,0,0); \
 	  $(call check_result,./build/particles$(EXE) $(V) check-full 12,0,1e-10); \
 	  $(call check_result,./build/particles$(EXE) $(V) check-tri 12,0,1e-10); \
 	  $(call check_result,./build/external$(EXE) $(V) check-full 12,0,1e-10); \
