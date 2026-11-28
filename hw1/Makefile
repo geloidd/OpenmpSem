@@ -44,14 +44,14 @@ tsan: build/newton_tsan$(EXE) build/particles_tsan$(EXE) build/external_tsan
 bench: all
 	@mkdir -p results
 	# Эксперимент 1: расписания на максимальном числе потоков
-	$(PYTHON) ../tools/bench.py --cmd "./build/newton$(EXE) $(V) {nx} {nx} par" --threads $(MAXT) \
+	$(PYTHON) ../tools/bench.py --cmd "./build/newton_2$(EXE) $(V) {nx} {nx} par" --threads $(MAXT) \
 	    --set nx=$(NX) --env OMP_SCHEDULE="$(SCHEDS)" --repeat $(REPEAT) --out results/newton_sched.csv
 	# Эксперимент 2: размер порции для dynamic
-	$(PYTHON) ../tools/bench.py --cmd "./build/newton$(EXE) $(V) {nx} {nx} par" --threads $(MAXT) \
+	$(PYTHON) ../tools/bench.py --cmd "./build/newton_2$(EXE) $(V) {nx} {nx} par" --threads $(MAXT) \
 	    --set nx=$(NX) --env OMP_SCHEDULE="dynamic,1;dynamic,4;dynamic,16;dynamic,64;dynamic,256;dynamic,1024" \
 	    --repeat $(REPEAT) --out results/newton_chunk.csv
 	# Эксперимент 3: масштабирование static и лучшего расписания
-	$(PYTHON) ../tools/bench.py --cmd "./build/newton$(EXE) $(V) {nx} {nx} par" --threads $(THREADS) \
+	$(PYTHON) ../tools/bench.py --cmd "./build/newton_2$(EXE) $(V) {nx} {nx} par" --threads $(THREADS) \
 	    --set nx=$(NX) --env OMP_SCHEDULE="static;$(BEST)" --repeat $(REPEAT) --out results/newton_scaling.csv
 	# Эксперимент 4: частицы, full против tri
 	$(PYTHON) ../tools/bench.py --cmd "./build/particles$(EXE) $(V) {mode}" --threads $(THREADS) \
