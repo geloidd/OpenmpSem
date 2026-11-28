@@ -16,7 +16,7 @@ SCHEDS ?= static;static,1;static,16;dynamic,1;dynamic,16;dynamic,256;guided
 MAXT    = $(lastword $(subst $(comma), ,$(THREADS)))
 comma  := ,
 
-PROGS := newton particles 
+PROGS := newton_2 particles external
 
 all: $(foreach p,$(PROGS),build/$(p)$(EXE))
 
@@ -38,8 +38,8 @@ tsan: build/newton_tsan$(EXE) build/particles_tsan$(EXE) build/external_tsan
 	@$(call run_tsan,./build/newton_tsan$(EXE) $(V) 120 120 check)
 	@$(call run_tsan,./build/particles_tsan$(EXE) $(V) check-full 7)
 	@$(call run_tsan,./build/particles_tsan$(EXE) $(V) check-tri 7)
-	@$(call run_tsan,./build/external$(EXE) $(V) check-full 7)
-	@$(call run_tsan,./build/external$(EXE) $(V) check-tri 7)
+	@$(call run_tsan,./build/external_tsan$(EXE) $(V) check-full 7)
+	@$(call run_tsan,./build/external_tsan$(EXE) $(V) check-tri 7)
 
 bench: all
 	@mkdir -p results
