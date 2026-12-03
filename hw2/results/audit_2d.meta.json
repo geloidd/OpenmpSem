@@ -1,0 +1,46 @@
+{
+  "created": "2026-12-03T17:52:49",
+  "hostname": "MacBook-Air-10.local",
+  "platform": "macOS-10.16-x86_64-i386-64bit",
+  "processor": "i386",
+  "cpu_count_logical": 8,
+  "python": "3.8.0",
+  "cmd": "./build/cic 12 {method} {n}",
+  "threads": [
+    4
+  ],
+  "set": {
+    "method": [
+      "seq",
+      "critical",
+      "atomic",
+      "private",
+      "reduction",
+      "custom"
+    ],
+    "n": [
+      "1000000"
+    ]
+  },
+  "env_sweep": {},
+  "repeat": 5,
+  "warmup": 1,
+  "omp_env": {
+    "OMP_STACKSIZE": "512M"
+  },
+  "argv": [
+    "../tools/bench.py",
+    "--cmd",
+    "./build/cic 12 {method} {n}",
+    "--threads",
+    "4",
+    "--set",
+    "method=seq,critical,atomic,private,reduction,custom",
+    "--set",
+    "n=1000000",
+    "--repeat",
+    "5",
+    "--out",
+    "results/audit_2d.csv"
+  ]
+}

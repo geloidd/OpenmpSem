@@ -176,6 +176,8 @@ static int dep_private(const problem_t *P, double *rho)
     double *grids = calloc(count, sizeof(*grids));
 
     if (grids == NULL) return 1;
+    int profile = getenv("CIC_PROFILE_PRIVATE") != NULL;
+    double start = profile ? omp_get_wtime() : 0.0;
 
     #pragma omp parallel
     {
@@ -185,7 +187,7 @@ static int dep_private(const problem_t *P, double *rho)
         for (long p = 0; p < P->np; ++p)
             deposit_one(P, p, local); 
     }
-
+    double after_deposit = profile ? omp_get_wtime() : 0.0;
 
     #pragma omp parallel for schedule(static)
     for (size_t g = 0; g < P->ng; ++g) {
@@ -195,6 +197,9 @@ static int dep_private(const problem_t *P, double *rho)
         rho[g] += sum;
     }
 
+    if (profile)
+        fprintf(stderr, "PRIVATE_PHASES %.9f %.9f\n",
+                after_deposit - start, omp_get_wtime() - after_deposit);
     free(grids);
     return 0;
 }
@@ -213,13 +218,101 @@ static int dep_reduction(const problem_t *P, double *rho)
 
 }
 
-/* 5. (Необязательно, бонус) Своя стратегия без atomic и без копий сетки:
-   например, сортировка частиц по полосам сетки и двухцветная раскраска
-   полос («чётные полосы параллельно, потом нечётные»). */
+/* Адаптация cgppost2l и caguard2l (Viktor K. Decyk, UCLA).
+   Оригинал: review/external.c. Сетка q хранится по строкам y. */
+enum { TILE = 32 };
+typedef struct { double x, y; } tile_particle_t;
+
+static int particle_tile(double x, double y, int tiles_x)
+{
+    return ((int)y / TILE) * tiles_x + (int)x / TILE;
+}
+
+static void cgppost2l(const tile_particle_t *particles, const long *offset,
+                      double *q, int nx, int ny, int tiles_x, int tiles)
+{
+    int stride = nx + 1;
+    #pragma omp parallel for
+    for (int tile = 0; tile < tiles; tile++) {
+        int x0 = (tile % tiles_x) * TILE;
+        int y0 = (tile / tiles_x) * TILE;
+        int width = nx - x0 < TILE ? nx - x0 : TILE;
+        int height = ny - y0 < TILE ? ny - y0 : TILE;
+        double local[TILE + 1][TILE + 1] = {{0}};
+
+        for (long p = offset[tile]; p < offset[tile + 1]; p++) {
+            double x = particles[p].x, y = particles[p].y;
+            int ix = (int)x, iy = (int)y;
+            double wx = x - ix, wy = y - iy;
+            int i = ix - x0, j = iy - y0;
+            local[j][i]         += (1 - wx) * (1 - wy);
+            local[j][i + 1]     += wx * (1 - wy);
+            local[j + 1][i]     += (1 - wx) * wy;
+            local[j + 1][i + 1] += wx * wy;
+        }
+
+        for (int j = 0; j <= height; j++) {
+            for (int i = 0; i <= width; i++) {
+                size_t g = (size_t)(y0 + j) * stride + x0 + i;
+                if (i == 0 || j == 0 || i == width || j == height) {
+                    #pragma omp atomic
+                    q[g] += local[j][i];
+                } else {
+                    q[g] += local[j][i];
+                }
+            }
+        }
+    }
+}
+
+static void caguard2l(double *q, int nx, int ny)
+{
+    int stride = nx + 1;
+    for (int y = 0; y < ny; y++)
+        q[(size_t)y * stride] += q[(size_t)y * stride + nx];
+    for (int x = 0; x < nx; x++)
+        q[x] += q[(size_t)ny * stride + x];
+    q[0] += q[(size_t)ny * stride + nx];
+}
+
 static int dep_custom(const problem_t *P, double *rho)
 {
-    (void)P; (void)rho;
-    return NOT_IMPL;
+    int nx = P->m, ny = P->dim == 2 ? P->m : 1;
+    int tiles_x = (nx + TILE - 1) / TILE;
+    int tiles = tiles_x * ((ny + TILE - 1) / TILE);
+    long *offset = calloc((size_t)tiles + 1, sizeof *offset);
+    long *next = calloc(tiles, sizeof *next);
+    tile_particle_t *particles = malloc((size_t)P->np * sizeof *particles);
+    double *q = calloc((size_t)(nx + 1) * (ny + 1), sizeof *q);
+    int failed = !offset || !next || !particles || !q;
+    if (failed) goto cleanup;
+    
+    for (long p = 0; p < P->np; p++) {
+        double y = P->y ? P->y[p] : 0;
+        next[particle_tile(P->x[p], y, tiles_x)]++;
+    }
+    for (int tile = 0; tile < tiles; tile++) {
+        offset[tile + 1] = offset[tile] + next[tile];
+        next[tile] = offset[tile];
+    }
+    for (long p = 0; p < P->np; p++) {
+        tile_particle_t pos = {P->x[p], P->y ? P->y[p] : 0};
+        int tile = particle_tile(pos.x, pos.y, tiles_x);
+        particles[next[tile]++] = pos;
+    }
+
+    cgppost2l(particles, offset, q, nx, ny, tiles_x, tiles);
+    caguard2l(q, nx, ny);
+    for (int x = 0; x < nx; x++)
+        for (int y = 0; y < ny; y++)
+            rho[(size_t)x * ny + y] += q[(size_t)y * (nx + 1) + x];
+
+cleanup:
+    free(q);
+    free(particles);
+    free(next);
+    free(offset);
+    return failed;
 }
 
 /* ---------- инфраструктура ---------- */

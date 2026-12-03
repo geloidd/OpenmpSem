@@ -24,6 +24,7 @@ int main(int argc, char **argv)
     #pragma omp parallel for lastprivate(last)
     for (long i = 0; i < n; i++)
         if (T[i] > thr) last = i;
+        
     double t1 = omp_get_wtime();
 
     printf("последний узел выше порога: %ld\nRESULT %ld\nTIME %.6f\n", last, last, t1 - t0);
