@@ -14,7 +14,7 @@ test: build/heat$(EXE)
 	@for t in $(TEST_THREADS); do \
 	  OMP_NUM_THREADS=$$t ./build/heat$(EXE) $(V) test > build/test.log 2>&1 \
 	    || { echo "FAIL: V=$(V), потоков $$t"; cat build/test.log; exit 1; }; \
-	  echo "OK   V=$(V), потоков $$t: A и B совпадают с seq, порядок 2"; \
+	  echo "OK   V=$(V), потоков $$t: A, B и external совпадают с seq, порядок 2"; \
 	done
 
 tsan: build/heat_tsan$(EXE)
@@ -39,6 +39,10 @@ bench: all
 	    --threads $(THREADS) --env OMP_PROC_BIND="false;close;spread" --env OMP_PLACES="cores" \
 	    --repeat $(REPEAT) --out results/bind.csv
 
+bench-audit: build/heat$(EXE)
+	$(PYTHON) ../tools/bench.py --cmd "./build/heat$(EXE) $(V) {method} strong $(STEPS)" \
+	    --threads $(THREADS) --set method=A,B,external --repeat $(REPEAT) --out review/bench.csv
+
 plots:
 	@mkdir -p plots
 	$(PYTHON) ../tools/plot.py results/stream.csv --kind speedup -o plots/stream_speedup.png
@@ -50,4 +54,4 @@ plots:
 
 clean: clean-common
 
-.PHONY: all test tsan bench plots clean
+.PHONY: all test tsan bench bench-audit plots clean

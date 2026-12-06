@@ -1,0 +1,44 @@
+{
+  "created": "2026-12-05T20:15:59",
+  "hostname": "MacBook-Air-10.local",
+  "platform": "macOS-15.6.1-arm64-arm-64bit-Mach-O",
+  "processor": "arm",
+  "cpu_count_logical": 8,
+  "python": "3.13.5",
+  "cmd": "./build/heat 4 B strong 50                     ",
+  "threads": [
+    1,
+    2,
+    4,
+    8
+  ],
+  "set": {},
+  "env_sweep": {
+    "OMP_PROC_BIND": [
+      "false",
+      "close",
+      "spread"
+    ],
+    "OMP_PLACES": [
+      "cores"
+    ]
+  },
+  "repeat": 5,
+  "warmup": 1,
+  "omp_env": {},
+  "argv": [
+    "../tools/bench.py",
+    "--cmd",
+    "./build/heat 4 B strong 50                     ",
+    "--threads",
+    "1,2,4,8",
+    "--env",
+    "OMP_PROC_BIND=false;close;spread",
+    "--env",
+    "OMP_PLACES=cores",
+    "--repeat",
+    "5",
+    "--out",
+    "results/bind.csv"
+  ]
+}

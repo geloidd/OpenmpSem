@@ -11,8 +11,8 @@
  * Шаг по времени tau = 0.2 h^2 / a (устойчивость: tau <= h^2 / (4a)).
  *
  *   ./heat V method N [steps]
- *     method: seq | A | B      — решатель (A: регион на шаг, B: один регион)
- *             test             — сравнение A и B с seq (побитово) + порядок сходимости
+ *     method: seq | A | B | external — решатель (external: версия для аудита)
+ *             test             — сравнение A, B и external с seq (побитово) + порядок сходимости
  *             conv             — порядок сходимости seq на N, 2N, 4N
  *     N:      размер сетки; «strong» — N из варианта для сильного масштабирования;
  *             «weak» — N = Nw * sqrt(число потоков) для слабого масштабирования
@@ -191,6 +191,43 @@ static double *solve_B(const grid_t *g, int steps, double *u0, double *un0)
     return un0; // нечетный
 }
 
+static double *solve_external(const grid_t *g, int steps, double *u, double *un)
+{   //num_threads убрали, чтобв самостоятельно менять число потоков
+    #pragma omp parallel
+    {
+        for (int s = 0; s < steps; s++) {
+            if (g->bc == 'M') {
+                #pragma omp for schedule(static)
+                for (int k = 0; k <= g->n; k++) {
+                    AT(g, u, g->n + 1, k) = AT(g, u, g->n - 1, k);
+                    AT(g, u, k, g->n + 1) = AT(g, u, k, g->n - 1);
+                }
+            }
+
+            #pragma omp for schedule(static) collapse(2)
+            for (int i = 1; i <= g->last; i++) {
+                for (int j = 1; j <= g->last; j++) {
+                    double center = AT(g, u, i, j);
+                    AT(g, un, i, j) = center + g->r * (AT(g, u, i - 1, j)
+                        + AT(g, u, i + 1, j) + AT(g, u, i, j - 1)
+                        + AT(g, u, i, j + 1) - 4.0 * center);
+                }
+            }
+
+            #pragma omp master
+            {
+                if (s + 1 < steps) {
+                    double *tmp = u;
+                    u = un;
+                    un = tmp;
+                }
+            }
+            #pragma omp barrier
+        }
+    }
+    return steps > 0 ? un : u;
+}
+
 static double max_error(const grid_t *g, const double *u, double t)
 {
     double err = 0.0;
@@ -245,7 +282,7 @@ static double convergence(const variant_t *v, int n0)
 int main(int argc, char **argv)
 {
     if (argc < 3) {
-        fprintf(stderr, "использование: %s V seq|A|B|test|conv [N|strong|weak] [steps]\n", argv[0]);
+        fprintf(stderr, "использование: %s V seq|A|B|external|test|conv [N|strong|weak] [steps]\n", argv[0]);
         return 2;
     }
     int V = atoi(argv[1]);
@@ -271,26 +308,31 @@ int main(int argc, char **argv)
     if (strcmp(method, "test") == 0) {
         int nn = n, st = (steps > 0) ? steps : 50;
         double t, *ref = NULL, *fa = NULL, *fb = NULL;
+        double *external = NULL;
         double es = run(v, nn, st, solve_seq, &t, &ref);
         run(v, nn, st, solve_A, &t, &fa);
         run(v, nn, st, solve_B, &t, &fb);
+        run(v, nn, st, solve_external, &t, &external);
         size_t sz = (size_t)(nn + 2) * (nn + 2) * sizeof(double);
         int okA = fa && memcmp(ref, fa, sz) == 0, okB = fb && memcmp(ref, fb, sz) == 0;
         printf("seq: ошибка %.3e\nA:   %s\nB:   %s\n", es,
                fa ? (okA ? "совпадает с seq побитово" : "ОТЛИЧАЕТСЯ от seq") : "не реализовано",
                fb ? (okB ? "совпадает с seq побитово" : "ОТЛИЧАЕТСЯ от seq") : "не реализовано");
+        int ok_external = external && memcmp(ref, external, sz) == 0;
+        printf("external: %s\n", ok_external ? "совпадает с seq побитово" : "ОТЛИЧАЕТСЯ от seq");
         printf("сходимость seq:\n");
         double p = convergence(v, 16);
         int okp = fabs(p - 2.0) < 0.15;
         printf("порядок %.3f: %s\n", p, okp ? "OK" : "ОШИБКА (ожидается 2)");
-        free(ref); free(fa); free(fb);
-        return (okA && okB && okp) ? 0 : 1;
+        free(ref); free(fa); free(fb); free(external);
+        return (okA && okB && ok_external && okp) ? 0 : 1;
     }
 
     solver_t solve = NULL;
     if (strcmp(method, "seq") == 0) solve = solve_seq;
     else if (strcmp(method, "A") == 0) solve = solve_A;
     else if (strcmp(method, "B") == 0) solve = solve_B;
+    else if (strcmp(method, "external") == 0) solve = solve_external;
     else { fprintf(stderr, "неизвестный метод %s\n", method); return 2; }
 
     double t;

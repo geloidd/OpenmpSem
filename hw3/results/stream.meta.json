@@ -1,0 +1,31 @@
+{
+  "created": "2026-12-05T20:15:38",
+  "hostname": "MacBook-Air-10.local",
+  "platform": "macOS-15.6.1-arm64-arm-64bit-Mach-O",
+  "processor": "arm",
+  "cpu_count_logical": 8,
+  "python": "3.13.5",
+  "cmd": "./build/stream",
+  "threads": [
+    1,
+    2,
+    4,
+    8
+  ],
+  "set": {},
+  "env_sweep": {},
+  "repeat": 3,
+  "warmup": 1,
+  "omp_env": {},
+  "argv": [
+    "../tools/bench.py",
+    "--cmd",
+    "./build/stream",
+    "--threads",
+    "1,2,4,8",
+    "--repeat",
+    "3",
+    "--out",
+    "results/stream.csv"
+  ]
+}
